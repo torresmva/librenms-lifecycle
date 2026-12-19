@@ -33,6 +33,8 @@ final class Fleet
 
     public const STATUS_OVERRIDE_BAD = 'override_bad';
 
+    public const STATUS_NO_DATES = 'no_dates';      // matched, but the record has no end of sale or end of support date
+
     public const LABELS = [
         self::STATUS_PAST_LDOS => 'Past end of support',
         self::STATUS_LDOS_SOON => 'Support ending',
@@ -45,6 +47,7 @@ final class Fleet
         self::STATUS_NOT_SYNCED => 'Not synced yet',
         self::STATUS_IGNORED => 'Not tracked',
         self::STATUS_OVERRIDE_BAD => 'Override not found',
+        self::STATUS_NO_DATES => 'No dates published',
     ];
 
     /** @param string[] $accept confidences treated as definite matches */
@@ -138,7 +141,7 @@ final class Fleet
                 return self::STATUS_NOT_SYNCED; // pinned, not resolved yet
             }
 
-            return $this->lifecycleStatus($r->end_of_sale_date, $r->last_date_of_support);
+            return $this->datedStatus($r);
         }
         if (! $r->matched_at) {
             return self::STATUS_NOT_SYNCED;
@@ -155,6 +158,16 @@ final class Fleet
         }
         if (! in_array($r->confidence, $this->accept, true)) {
             return self::STATUS_POSSIBLE;
+        }
+
+        return $this->datedStatus($r);
+    }
+
+    /** A confirmed part with no end of sale and no end of support date is not "current": nothing says it is. */
+    private function datedStatus(object $r): string
+    {
+        if (! $r->end_of_sale_date && ! $r->last_date_of_support) {
+            return self::STATUS_NO_DATES;
         }
 
         return $this->lifecycleStatus($r->end_of_sale_date, $r->last_date_of_support);

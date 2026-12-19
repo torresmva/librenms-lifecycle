@@ -62,10 +62,16 @@ final class DeviceLifecycle
     }
 
     /** Cheap enough for the every-minute scheduler tick: rebuilds only when older than $maxAge seconds. */
-    public static function refreshIfStale(Fleet $fleet, int $maxAge = 3600): void
+    /**
+     * @param  string[]  $accept  confidences treated as definite matches
+     *
+     * Plans always load here, whatever the plans setting: turning plans off hides them but keeps
+     * them, and the "no plan" rule must still see the ones that exist.
+     */
+    public static function refreshIfStale(array $accept, int $maxAge = 3600): void
     {
         if (Carbon::now()->getTimestamp() - (int) Cache::get(self::STAMP, 0) >= $maxAge) {
-            self::refresh($fleet->devices());
+            self::refresh((new Fleet($accept, 18, true))->devices());
         }
     }
 

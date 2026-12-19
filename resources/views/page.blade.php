@@ -14,6 +14,7 @@
         'possible' => 'eol.network suggested a part, but the match is not certain. Not counted above until you confirm it with an override.',
         'unconfirmed' => 'eol.network has related parts but not this exact model. Set the chassis part number as an override.',
         'override_bad' => 'The part set as an override was not found on eol.network.',
+        'no_dates' => 'The matched eol.network record has no end of sale or end of support date. Not counted as current.',
         'unmatched' => 'eol.network has nothing matching these part numbers. That does not mean they are current: check the part, or set an override.',
         'not_covered' => 'eol.network does not track these vendors yet.',
         'ignored' => 'Set to "don\'t track" by an admin.',
@@ -205,6 +206,8 @@
                                 @elseif($status === 'unconfirmed')
                                     @php [, $t, $pid] = array_pad(explode(':', (string) $r->error_code, 3), 3, ''); @endphp
                                     <span class="eoln-sub">@if($pid)closest: {{ $pid }}@if($t) ({{ $t }})@endif · @endif<a href="{{ $search }}" target="_blank" rel="noopener">search eol.network <i class="fa fa-external-link" aria-hidden="true"></i></a></span>
+                                @elseif($status === 'no_dates' && $r->product_id)
+                                    <a href="{{ $r->url }}" target="_blank" rel="noopener">{{ $r->product_id }}</a>
                                 @elseif($status === 'override_bad')
                                     <span class="eoln-sub">{{ $r->override_error }}</span>
                                 @elseif(in_array($status, ['unmatched', 'not_covered'], true))

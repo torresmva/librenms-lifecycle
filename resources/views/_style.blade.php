@@ -29,7 +29,7 @@
 .eolp-status { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; color:var(--eoln-text); }
 .eolp-status::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--eoln-st); flex:none; }
 /* hollow dot = no confirmed notice (never reads as "current") */
-.eolp-st-unconfirmed.eolp-status::before, .eolp-st-unmatched.eolp-status::before, .eolp-st-override_bad.eolp-status::before, .eolp-st-not_synced.eolp-status::before { background:transparent; box-shadow:inset 0 0 0 1.5px var(--eoln-st); }
+.eolp-st-unconfirmed.eolp-status::before, .eolp-st-no_dates.eolp-status::before, .eolp-st-unmatched.eolp-status::before, .eolp-st-override_bad.eolp-status::before, .eolp-st-not_synced.eolp-status::before { background:transparent; box-shadow:inset 0 0 0 1.5px var(--eoln-st); }
 .eoln tr.eolp-rowbar > td:first-child { box-shadow:inset 3px 0 0 var(--eoln-st); padding-left:11px !important; }
 
 /* KEV: understated dark-red link to {product}#known-exploited on eol.network */

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+- **Fix:** with lifecycle plans turned off, the "past end of support with no plan" alert rule
+  matched every past-support device, even those with a plan. Plans turned off are kept, and the
+  alert table now always sees them.
+- **Fix:** a matched part whose eol.network record has no end of sale and no end of support
+  date was shown as *Current*. It is now *No dates published*, listed under *Needs attention*
+  and left out of the totals and the alert table.
+
 ## 0.2.0
 
 - **Alerts:** a per-device lifecycle table that LibreNMS alert rules can read, and three rules

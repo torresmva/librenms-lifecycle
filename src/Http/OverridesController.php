@@ -14,7 +14,7 @@ use Illuminate\Routing\Controller;
 class OverridesController extends Controller
 {
     /** statuses where a human decision helps, shown first */
-    public const ATTENTION = [Fleet::STATUS_OVERRIDE_BAD, Fleet::STATUS_POSSIBLE, Fleet::STATUS_UNCONFIRMED, Fleet::STATUS_UNMATCHED, Fleet::STATUS_NOT_COVERED];
+    public const ATTENTION = [Fleet::STATUS_OVERRIDE_BAD, Fleet::STATUS_POSSIBLE, Fleet::STATUS_UNCONFIRMED, Fleet::STATUS_NO_DATES, Fleet::STATUS_UNMATCHED, Fleet::STATUS_NOT_COVERED];
 
     public const SHOW = ['attention' => 'Needs attention', 'overridden' => 'Overridden', 'all' => 'All models'];
 

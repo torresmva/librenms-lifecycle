@@ -57,6 +57,20 @@ class SupportTest extends TestCase
         ];
     }
 
+    public function test_a_confirmed_part_with_no_dates_is_not_current(): void
+    {
+        $f = new Fleet(['exact'], 18);
+        $row = fn (array $x) => (object) ($x + ['hardware' => 'X', 'model_id' => 1, 'os' => 'ios', 'override_mode' => null, 'override_error' => null,
+            'matched_at' => '2026-12-19', 'matched' => 1, 'confidence' => 'exact', 'error_code' => null, 'product_id' => 'P1',
+            'end_of_sale_date' => null, 'last_date_of_support' => null]);
+
+        $this->assertSame(Fleet::STATUS_NO_DATES, $f->status($row([])));
+        $this->assertSame(Fleet::STATUS_NO_DATES, $f->status($row(['override_mode' => 'pin'])), 'a pinned part with no dates too');
+        $this->assertSame(Fleet::STATUS_PAST_EOS, $f->status($row(['end_of_sale_date' => '2020-01-01'])));
+        $this->assertSame(Fleet::STATUS_CURRENT, $f->status($row(['last_date_of_support' => '2099-01-01'])));
+        $this->assertArrayHasKey(Fleet::STATUS_NO_DATES, Fleet::LABELS);
+    }
+
     #[DataProvider('statuses')]
     public function test_lifecycle_status(?string $eos, ?string $ldos, string $expected): void
     {

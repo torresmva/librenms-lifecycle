@@ -64,10 +64,10 @@ class Page extends PageHook
         }
 
         // per LibreNMS model: no record, a guess, a broken override, or not tracked
-        $attention = $devices->whereIn('eol_status', [Fleet::STATUS_POSSIBLE, Fleet::STATUS_UNCONFIRMED, Fleet::STATUS_OVERRIDE_BAD, Fleet::STATUS_UNMATCHED, Fleet::STATUS_NOT_COVERED, Fleet::STATUS_IGNORED])
+        $attention = $devices->whereIn('eol_status', [Fleet::STATUS_POSSIBLE, Fleet::STATUS_UNCONFIRMED, Fleet::STATUS_OVERRIDE_BAD, Fleet::STATUS_NO_DATES, Fleet::STATUS_UNMATCHED, Fleet::STATUS_NOT_COVERED, Fleet::STATUS_IGNORED])
             ->groupBy('model_id')
             ->map(fn ($g) => (object) ['row' => $g->first(), 'status' => $g->first()->eol_status, 'count' => $g->count()])
-            ->sortBy(fn ($x) => [array_search($x->status, ['possible', 'unconfirmed', 'override_bad', 'unmatched', 'not_covered', 'ignored']), -$x->count])
+            ->sortBy(fn ($x) => [array_search($x->status, ['possible', 'unconfirmed', 'override_bad', 'no_dates', 'unmatched', 'not_covered', 'ignored']), -$x->count])
             ->values();
 
         return [

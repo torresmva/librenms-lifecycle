@@ -112,6 +112,38 @@ class LifecycleFeaturesTest extends TestCase
         $this->assertSame([2], $this->db->table('eol_network_device_lifecycle')->pluck('device_id')->map(fn ($v) => (int) $v)->all(), 'a refresh replaces the table');
     }
 
+    public function test_the_alert_table_sees_plans_even_when_plans_are_turned_off(): void
+    {
+        // a past-support model with a plan: the refresh must carry the plan whatever the plans setting
+        $this->db->schema()->create('devices', function ($t) {
+            $t->increments('device_id');
+            $t->string('hostname');
+            $t->string('sysName')->nullable();
+            $t->string('display')->nullable();
+            $t->string('os');
+            $t->text('hardware')->nullable();
+            $t->string('serial')->nullable();
+            $t->boolean('status')->default(true);
+            $t->boolean('disabled')->default(false);
+            $t->unsignedInteger('location_id')->nullable();
+        });
+        $this->db->schema()->create('locations', function ($t) {
+            $t->increments('id');
+            $t->string('location');
+        });
+        $this->db->table('devices')->insert(['hostname' => '10.0.0.1', 'os' => 'ios', 'hardware' => 'WS-C3560X-24P-S']);
+        $model = $this->db->table('eol_network_models')->insertGetId(['os' => 'ios', 'hardware' => 'WS-C3560X-24P-S', 'matched' => 1, 'confidence' => 'exact',
+            'vendor_slug' => 'cisco', 'product_id' => 'WS-C3560X-24P-S', 'matched_at' => '2026-12-19 00:00:00']);
+        $this->db->table('eol_network_products')->insert(['vendor_slug' => 'cisco', 'product_id' => 'WS-C3560X-24P-S',
+            'end_of_sale_date' => '2016-10-30', 'last_date_of_support' => '2021-10-31']);
+        $this->db->table('eol_network_plans')->insert(['model_id' => $model, 'decision' => 'retire']);
+
+        DeviceLifecycle::refreshIfStale(['exact', 'prefix']);
+
+        $row = $this->db->table('eol_network_device_lifecycle')->first();
+        $this->assertSame(['past_support', 'retire'], [$row->status, $row->plan_decision]);
+    }
+
     public function test_alert_rules_are_added_once_and_disabled(): void
     {
         $this->assertSame(3, DeviceLifecycle::createRules());
