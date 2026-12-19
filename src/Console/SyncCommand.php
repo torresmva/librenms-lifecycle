@@ -1,0 +1,113 @@
+<?php
+
+namespace EolNetwork\LibreNMS\Console;
+
+use EolNetwork\LibreNMS\Api\EolClient;
+use EolNetwork\LibreNMS\Models\EolRun;
+use EolNetwork\LibreNMS\Plugin;
+use EolNetwork\LibreNMS\Support\Settings;
+use EolNetwork\LibreNMS\Sync\Syncer;
+use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
+
+class SyncCommand extends Command
+{
+    protected $signature = 'eol-network:sync
+        {--if-due : only run when sync_hours have passed since the last successful run}
+        {--trigger=cli : recorded on the run (cli | schedule | manual)}';
+
+    protected $description = 'Match LibreNMS device models against eol.network and refresh lifecycle + KEV data';
+
+    public function handle(PluginManagerInterface $manager): int
+    {
+        if (! $manager->pluginEnabled(Plugin::NAME)) {
+            $this->line('eol-network plugin is disabled; nothing to do.');
+
+            return self::SUCCESS;
+        }
+
+        \EolNetwork\LibreNMS\EolNetworkServiceProvider::ensureSchema();
+        $s = Settings::make();
+        $key = $s->apiKey();
+        if ($key === null) {
+            $this->warn('No eol.network integration key set (Plugins > eol-network > Settings).');
+
+            return $this->option('if-due') ? self::SUCCESS : self::FAILURE;
+        }
+
+        $trigger = (string) $this->option('trigger');
+        if ($this->option('if-due')) {
+            if ($s->syncRequestedAt() !== null) {
+                $trigger = 'manual';
+            } elseif ($this->isDue((int) $s->get('sync_hours'))) {
+                $trigger = 'schedule';
+            } else {
+                return self::SUCCESS;
+            }
+        }
+        if ($s->syncRequestedAt() !== null) {
+            $s->clearSyncRequest();
+        }
+
+        // one sync at a time, scheduled or by hand, so two runs never spend the budget twice
+        $lock = Cache::lock('eol-network:sync', 7200);
+        if (! $lock->get()) {
+            $this->warn('Another eol.network sync is running.');
+
+            return self::SUCCESS;
+        }
+        try {
+            $left = self::budgetLeft($s);
+            if ($left < 1) {
+                $this->warn('Daily item budget used up; next sync when the 24 h window frees some.');
+
+                return self::SUCCESS;
+            }
+            $run = self::syncer($s, $key, $left)->run($trigger);
+        } finally {
+            $lock->release();
+        }
+
+        $this->line(sprintf(
+            '%s: %d models in LibreNMS, %d queried, %d matched, %d KEV refreshed; %d API calls, %d quota items%s',
+            $run->status, $run->models_total, $run->models_queried, $run->models_matched,
+            $run->kev_refreshed, $run->api_calls, $run->api_items, $run->message ? " ({$run->message})" : ''
+        ));
+
+        return $run->status === 'failed' ? self::FAILURE : self::SUCCESS;
+    }
+
+    public static function syncer(Settings $s, string $key, int $budgetLeft): Syncer
+    {
+        return new Syncer(
+            // the key is only ever sent over https
+            new EolClient($key, str_starts_with((string) $s->get('base_url'), 'https://') ? (string) $s->get('base_url') : Plugin::DEFAULT_BASE_URL),
+            max(1, (int) $s->get('recheck_days')),
+            min(max(100, (int) $s->get('max_items_per_run')), $budgetLeft),
+        );
+    }
+
+    /** Quota items still allowed in the rolling 24 h window. */
+    public static function budgetLeft(Settings $s): int
+    {
+        $used = (int) EolRun::query()->where('started_at', '>', Carbon::now()->subDay())->sum('api_items');
+
+        return max(0, min(20000, (int) $s->get('daily_item_budget')) - $used);
+    }
+
+    private function isDue(int $hours): bool
+    {
+        $last = EolRun::query()->where('trigger', '!=', 'override')->latest('started_at')->first();
+        if (! $last) {
+            return true;
+        }
+        if (in_array($last->status, ['failed', 'partial'], true)) {
+            // after a failure (bad key, API down) or with a backlog left: retry hourly, not every minute
+            return $last->started_at->lt(Carbon::now()->subHour());
+        }
+
+        return $last->started_at->lt(Carbon::now()->subHours(max(1, $hours)));
+    }
+}

@@ -1,0 +1,62 @@
+{
+    "name": "eol-network/librenms-lifecycle",
+    "description": "LibreNMS plugin: end of sale, end of support and CISA KEV exposure for every device, with lifecycle plans. Data from eol.network.",
+    "type": "library",
+    "license": "Apache-2.0",
+    "keywords": [
+        "cisa-kev",
+        "end-of-life",
+        "end-of-support",
+        "eol",
+        "kev",
+        "librenms",
+        "librenms-plugin",
+        "lifecycle",
+        "network-monitoring",
+        "plugin"
+    ],
+    "homepage": "https://eol.network",
+    "authors": [
+        {
+            "name": "eol.network",
+            "email": "hello@eol.network",
+            "homepage": "https://eol.network"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/torresmva/librenms-lifecycle/issues",
+        "source": "https://github.com/torresmva/librenms-lifecycle",
+        "email": "hello@eol.network"
+    },
+    "require": {
+        "php": "^8.2",
+        "librenms/plugin-interfaces": "^1.0",
+        "guzzlehttp/guzzle": "^7.4.5"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.0",
+        "illuminate/support": "^11.0|^12.0|^13.0",
+        "illuminate/database": "^11.0|^12.0|^13.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "EolNetwork\\LibreNMS\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "EolNetwork\\LibreNMS\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "EolNetwork\\LibreNMS\\EolNetworkServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "stable",
+    "scripts": {
+        "test": "phpunit"
+    }
+}
