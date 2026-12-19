@@ -8,6 +8,7 @@
         <a class="btn btn-default btn-sm" href="{{ url('plugin/eol-network') }}"><i class="fa fa-list"></i> Lifecycle overview</a>
     </div>
     @if($errors->any())<div class="alert alert-danger">{{ implode(' ', $errors->all()) }}</div>@endif
+    @if(session('eol_status'))<div class="alert alert-success">{{ session('eol_status') }}</div>@endif
 
     <form method="post" action="{{ url('plugin/settings/eol-network') }}" class="form-horizontal">
         @csrf
@@ -93,6 +94,32 @@
             </div>
         </div>
     </form>
+
+    @php $rules = \EolNetwork\LibreNMS\Support\DeviceLifecycle::RULES; $have = $alertRules ?? []; @endphp
+    <div class="panel panel-default eoln-panel">
+        <div class="panel-heading"><h3 class="panel-title">Alerts</h3><span class="eoln-ph-note">through LibreNMS alert rules, transports and templates</span></div>
+        <div class="panel-body">
+            <p class="eoln-sub" style="margin-top:0">The plugin keeps a per-device table, <code>eol_network_device_lifecycle</code>, refreshed after each sync and at least hourly.
+                LibreNMS alert rules read it like any other table, so lifecycle alerts use your existing transports (mail, Slack, Teams, Jira, GLPI and others),
+                maintenance windows and acknowledgements. Devices without confirmed lifecycle data never alert.</p>
+            <table class="table table-condensed" style="margin-bottom:10px">
+                @foreach($rules as $name => [$severity, $condition])
+                    <tr>
+                        <td>{{ ucfirst(\Illuminate\Support\Str::after($name, 'eol.network: ')) }}</td>
+                        <td class="eoln-num">@if(in_array($name, $have, true))<span class="eolp-status eolp-st-current">in LibreNMS</span>@else<span class="eoln-sub">not added</span>@endif</td>
+                    </tr>
+                @endforeach
+            </table>
+            @if(count($have) < count($rules))
+                <form method="post" action="{{ url('plugin/eol-network/alert-rules') }}" style="display:inline">@csrf
+                    <button class="btn btn-default btn-sm" type="submit"><i class="fa fa-bell-o"></i> Add alert rules</button>
+                </form>
+                <span class="eoln-sub" style="margin-left:6px">Added disabled: review them, attach transports and enable them in <a href="{{ url('alert-rules') }}">Alerts &gt; Alert Rules</a>.</span>
+            @else
+                <span class="eoln-sub">Manage them in <a href="{{ url('alert-rules') }}">Alerts &gt; Alert Rules</a>.</span>
+            @endif
+        </div>
+    </div>
 
     <div class="panel panel-default eoln-panel">
         <div class="panel-heading"><h3 class="panel-title">Recent syncs</h3>

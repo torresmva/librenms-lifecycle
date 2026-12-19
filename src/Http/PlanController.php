@@ -26,6 +26,9 @@ class PlanController extends Controller
             'target_date' => 'nullable|date',
             'owner' => 'nullable|string|max:128',
             'notes' => 'nullable|string|max:5000',
+            'compensating_control' => 'nullable|string|max:255',
+            'approved_by' => 'nullable|string|max:128',
+            'approved_at' => 'nullable|date',
             'return' => 'nullable|string|max:1000',
         ]);
 
@@ -43,6 +46,7 @@ class PlanController extends Controller
         if ($v['action'] === 'delete') {
             EolPlan::where($key)->delete();
 
+            \EolNetwork\LibreNMS\Support\DeviceLifecycle::markStale();
             return $this->done($v, "Plan removed for $what.");
         }
 
@@ -52,9 +56,14 @@ class PlanController extends Controller
             'target_date' => $v['target_date'] ?? null,
             'owner' => $v['owner'] ?? null,
             'notes' => $v['notes'] ?? null,
+            'compensating_control' => $v['compensating_control'] ?? null,
+            'approved_by' => $v['approved_by'] ?? null,
+            'approved_at' => $v['approved_at'] ?? null,
+            'reviewed_at' => now(), // every save counts as a review of the plan
             'updated_by' => mb_substr((string) ($request->user()->username ?? 'admin'), 0, 64),
         ]);
 
+        \EolNetwork\LibreNMS\Support\DeviceLifecycle::markStale();
         return $this->done($v, "Plan saved for $what.");
     }
 

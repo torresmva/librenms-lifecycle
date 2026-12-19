@@ -5,6 +5,8 @@ namespace EolNetwork\LibreNMS\Console;
 use EolNetwork\LibreNMS\Api\EolClient;
 use EolNetwork\LibreNMS\Models\EolRun;
 use EolNetwork\LibreNMS\Plugin;
+use EolNetwork\LibreNMS\Support\DeviceLifecycle;
+use EolNetwork\LibreNMS\Support\Fleet;
 use EolNetwork\LibreNMS\Support\Settings;
 use EolNetwork\LibreNMS\Sync\Syncer;
 use Illuminate\Console\Command;
@@ -30,6 +32,20 @@ class SyncCommand extends Command
 
         \EolNetwork\LibreNMS\EolNetworkServiceProvider::ensureSchema();
         $s = Settings::make();
+        try {
+            return $this->sync($s);
+        } finally {
+            // the per-device table LibreNMS alert rules read: after each sync, and at least hourly
+            try {
+                DeviceLifecycle::refreshIfStale(new Fleet((array) $s->get('accept'), 18, (bool) $s->get('plans_enabled')));
+            } catch (\Throwable $e) {
+                $this->warn('Could not refresh the lifecycle table for alert rules: ' . $e->getMessage());
+            }
+        }
+    }
+
+    private function sync(Settings $s): int
+    {
         $key = $s->apiKey();
         if ($key === null) {
             $this->warn('No eol.network integration key set (Plugins > eol-network > Settings).');
@@ -66,6 +82,7 @@ class SyncCommand extends Command
                 return self::SUCCESS;
             }
             $run = self::syncer($s, $key, $left)->run($trigger);
+            DeviceLifecycle::markStale();
         } finally {
             $lock->release();
         }

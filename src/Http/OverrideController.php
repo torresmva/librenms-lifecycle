@@ -29,6 +29,7 @@ class OverrideController extends Controller
         ]);
         $row = EolModel::findOrFail($v['model_id']);
         abort_unless($row->visibleTo($request->user()), 404);
+        \EolNetwork\LibreNMS\Support\DeviceLifecycle::markStale(); // overrides change which devices have confirmed data
         $who = mb_substr((string) ($request->user()->username ?? 'admin'), 0, 64);
 
         if ($v['mode'] === 'clear') {

@@ -20,11 +20,13 @@ final class Routes
             Route::get('export.csv', [ExportController::class, 'csv'])->name('eol-network.export');
             Route::get('plans', [PlansController::class, 'index'])->name('eol-network.plans');
             Route::get('plans/device/{device}', [PlansController::class, 'device'])->whereNumber('device')->name('eol-network.plans.device');
+            Route::get('review.csv', [ExportController::class, 'review'])->name('eol-network.review');
             Route::get('summary', [SummaryController::class, 'index'])->name('eol-network.summary');
             Route::get('overrides', [OverridesController::class, 'index'])->name('eol-network.overrides');
             Route::middleware('can:plugin.admin')->group(function () {
                 Route::post('override', [OverrideController::class, 'save'])->name('eol-network.override');
                 Route::post('plan', [PlanController::class, 'save'])->name('eol-network.plan');
+                Route::post('alert-rules', [AlertRulesController::class, 'store'])->name('eol-network.alert-rules');
             });
         });
     }

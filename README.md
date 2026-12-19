@@ -45,6 +45,17 @@ support, retire), the successor you chose, a target date, an owner and notes. Wo
 the list with **Save & next**; a plan for a model covers every device reporting it, and a
 device can have its own plan instead. Plans are included in the CSV export.
 
+**Ready for an audit.** PCI DSS 4.0 (requirement 12.3.4) asks for a yearly review of
+end-of-life hardware with a remediation plan approved by senior management, and cyber
+insurers ask whether end-of-life devices are segmented. Each plan records who approved it and
+when, the compensating controls for anything running past support, and the date it was last
+reviewed. **Review export** writes the yearly record: every device past or near end of
+support, with its plan and sign-off, in one dated CSV.
+
+**What is unsupported by a given date.** Choose *Past a milestone by a date* on the plans
+list, pick end of support or end of sale and a date, and the list shows exactly the devices
+affected. **Export CSV** exports that list as shown, with serials and chassis part numbers.
+
 ![Lifecycle plans](docs/screenshots/plans-list.png)
 
 ![Plan editor](docs/screenshots/plan-editor.png)
@@ -56,6 +67,13 @@ override, puts the ones that need a decision first, and has an *Add an override*
 override applies to every device reporting that model and is kept across syncs.
 
 ![Overrides](docs/screenshots/overrides.png)
+
+**Alerts through LibreNMS.** Get told before support ends, without watching a page. The
+plugin keeps a per-device table that LibreNMS alert rules can read, and adds three rules for
+you from its settings: end of support within 90 days, past end of support with no plan, and
+known-exploited CVEs recorded for the platform. They use your existing transports (mail,
+Slack, Teams, Jira, GLPI and others), maintenance windows and acknowledgements, and are added
+disabled so you can review them first. Devices without confirmed lifecycle data never alert.
 
 **Light and dark.** Built with LibreNMS's own styles, so it follows your theme.
 
@@ -102,6 +120,20 @@ container is recreated (or from a custom init script).
 | Max lookups per 24 h | 15,000 | Rolling cap. Integration keys allow 20,000 a day. |
 | Treat as a definite match | exact, prefix | Weaker matches are listed under *Needs attention* instead. |
 | Lifecycle plans | on | Turning it off hides plans but keeps them. |
+
+### Custom alert rules
+
+Write your own in **Alerts > Alert Rules** with *Override SQL*, joining the plugin's table on
+`device_id`. It holds one row per device with confirmed lifecycle data, refreshed after each
+sync and at least hourly: `status`, `vendor_slug`, `product_id`, `end_of_sale_date`,
+`end_of_support_date`, `kev_count`, `plan_decision` and `plan_target_date`. For example,
+end of sale within six months:
+
+```sql
+SELECT devices.*, l.end_of_sale_date AS eol_end_of_sale
+FROM devices INNER JOIN eol_network_device_lifecycle l ON l.device_id = devices.device_id
+WHERE devices.device_id = ? AND l.end_of_sale_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 6 MONTH
+```
 
 ## How matching works
 

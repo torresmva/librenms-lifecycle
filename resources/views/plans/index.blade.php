@@ -14,10 +14,11 @@
     <div class="eolp-head">
         <div>
             <h3>Lifecycle plans</h3>
-            <div class="eolp-meta"><b>{{ $rows->count() }}</b> devices in this list · <b>{{ $unplanned }}</b> without a plan · {{ $planned }} planned</div>
+            <div class="eolp-meta">@if($filters['scope'] === 'as_of')<b>{{ $rows->count() }}</b> {{ \Illuminate\Support\Str::plural('device', $rows->count()) }} reach {{ strtolower($milestones[$filters['milestone']]) }} on or before {{ $filters['asof'] }}@else<b>{{ $rows->count() }}</b> devices in this list @endif · <b>{{ $unplanned }}</b> without a plan · {{ $planned }} planned</div>
         </div>
         <div class="eoln-toolbar">
-            <a class="btn btn-default btn-sm" href="{{ url('plugin/eol-network/export.csv') }}?window={{ $window }}"><i class="fa fa-download"></i> Export CSV</a>
+            <a class="btn btn-default btn-sm" href="{{ url('plugin/eol-network/review.csv') }}?window={{ $window }}" title="Every device past or near end of support, with its plan and sign-off: the yearly review record"><i class="fa fa-check-square-o"></i> Review export</a>
+            <a class="btn btn-default btn-sm" href="{{ url('plugin/eol-network/export.csv') }}?{{ $listQuery }}" title="Exactly the devices in this list, with serials, chassis part and plans"><i class="fa fa-download"></i> Export CSV</a>
         </div>
     </div>
     @if(session('eol_status'))<div class="alert alert-success">{{ session('eol_status') }}</div>@endif
@@ -28,6 +29,13 @@
                 <select name="scope" class="form-control" onchange="this.form.submit()" aria-label="Lifecycle state">
                     @foreach($scopes as $k => $l)<option value="{{ $k }}" {{ $filters['scope'] === $k ? 'selected' : '' }}>{{ $k === 'support_ending' ? "Support ending within $window months" : $l }}</option>@endforeach
                 </select>
+                @if($filters['scope'] === 'as_of')
+                    <select name="milestone" class="form-control" onchange="this.form.submit()" aria-label="Milestone">
+                        @foreach($milestones as $k => $l)<option value="{{ $k }}" {{ $filters['milestone'] === $k ? 'selected' : '' }}>{{ $l }}</option>@endforeach
+                    </select>
+                    <span class="eoln-tb-label">on or before</span>
+                    <input type="date" name="asof" value="{{ $filters['asof'] }}" class="form-control" onchange="this.form.submit()" aria-label="As of date" style="width:auto">
+                @endif
                 <select name="plan" class="form-control" onchange="this.form.submit()" aria-label="Plan state">
                     @foreach($planFilters as $k => $l)<option value="{{ $k }}" {{ $filters['plan'] === $k ? 'selected' : '' }}>{{ $l }}</option>@endforeach
                 </select>

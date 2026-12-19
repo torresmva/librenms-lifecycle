@@ -58,6 +58,7 @@ class SummaryController extends Controller
             'plan' => $plans ? (object) [
                 'atRisk' => $atRisk->count(),
                 'planned' => $atRisk->whereNotNull('plan')->count(),
+                'approved' => $atRisk->filter(fn ($d) => ! empty($d->plan->approved_by ?? null))->count(),
                 'decisions' => collect(EolPlan::DECISIONS)->map(fn ($l, $k) => $atRisk->filter(fn ($d) => $d->plan?->decision === $k)->count()),
                 'overdue' => $atRisk->filter(fn ($d) => $d->plan?->target_date && Carbon::parse($d->plan->target_date)->lt($today))->count(),
             ] : null,

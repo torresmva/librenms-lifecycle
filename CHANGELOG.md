@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0
+
+- **Alerts:** a per-device lifecycle table that LibreNMS alert rules can read, and three rules
+  to add from settings (end of support within 90 days, past end of support with no plan,
+  known-exploited CVEs recorded). Added disabled for review; they use LibreNMS transports.
+- **Unsupported by a date:** the plans list can show every device whose end of support or end
+  of sale falls on or before a chosen date. Export CSV now exports the list exactly as
+  filtered, with serials and chassis part numbers.
+- **Audit sign-off:** plans record who approved them and when, compensating controls for
+  devices running past support, and the last review date. Review export writes the yearly
+  review record as a dated CSV.
+
 ## 0.1.0
 
 First public release.

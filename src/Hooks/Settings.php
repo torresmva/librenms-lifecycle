@@ -29,6 +29,7 @@ class Settings extends SettingsHook
             'keyHint' => $s->keyHint(),
             'syncRequested' => $s->syncRequestedAt(),
             'runs' => EolRun::query()->latest('started_at')->limit(10)->get(),
+            'alertRules' => \EolNetwork\LibreNMS\Support\DeviceLifecycle::existingRules(),
         ];
     }
 }

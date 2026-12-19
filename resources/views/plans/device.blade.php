@@ -100,7 +100,7 @@
                     <strong><i class="fa fa-pencil-square-o"></i> Plan for {{ $name }}</strong>
                     <span class="eolp-sub" style="font-size:12px">
                         @if($plan)
-                            {{ $row->device_plan ? 'Own plan' : 'Inherited from the plan for every ' . $row->hardware }} · last edited by {{ $plan->updated_by }} {{ \Illuminate\Support\Carbon::parse($plan->updated_at)->diffForHumans() }}
+                            {{ $row->device_plan ? 'Own plan' : 'Inherited from the plan for every ' . $row->hardware }} · last reviewed {{ \Illuminate\Support\Carbon::parse($plan->reviewed_at ?? $plan->updated_at)->format('Y-m-d') }} by {{ $plan->updated_by }}@if($plan->approved_by ?? null) · approved by {{ $plan->approved_by }}@if($plan->approved_at ?? null) on {{ substr((string) $plan->approved_at, 0, 10) }}@endif @endif
                         @else
                             No plan yet
                         @endif
@@ -111,6 +111,7 @@
                     @if($plan)
                         <p><span class="eolp-plan"><i class="fa fa-fw {{ \EolNetwork\LibreNMS\Models\EolPlan::ICONS[$plan->decision] ?? 'fa-circle' }}"></i>{{ $decisions[$plan->decision] ?? $plan->decision }}</span>@if($plan->successor) <span class="eolp-sub">successor (your choice):</span> {{ $plan->successor }}@endif</p>
                         <p>Target: {{ $fmt($plan->target_date) }} · Owner: {{ $plan->owner ?: '—' }}</p>
+                        @if(($plan->compensating_control ?? null) || ($plan->approved_by ?? null))<p class="eolp-sub">@if($plan->compensating_control ?? null)Compensating controls: {{ $plan->compensating_control }}. @endif @if($plan->approved_by ?? null)Approved by {{ $plan->approved_by }}@if($plan->approved_at ?? null) on {{ substr((string) $plan->approved_at, 0, 10) }}@endif.@endif</p>@endif
                         <p style="white-space:pre-line">{{ $plan->notes }}</p>
                     @else
                         <p class="eolp-sub">No plan yet. A LibreNMS admin can add one.</p>
@@ -157,7 +158,16 @@
                             </div>
 
                             <div class="eolp-field"><label class="eolp-label" for="eolp-notes">Notes</label>
-                                <textarea id="eolp-notes" name="notes" class="form-control" rows="8" maxlength="5000" placeholder="Budget line, change ticket, dependencies, why it can run past support...">{{ $editing->notes ?? '' }}</textarea></div>
+                                <textarea id="eolp-notes" name="notes" class="form-control" rows="5" maxlength="5000" placeholder="Budget line, change ticket, dependencies, why it can run past support...">{{ $editing->notes ?? '' }}</textarea></div>
+
+                            <div class="eolp-grid">
+                                <div class="eolp-field"><label class="eolp-label" for="eolp-controls">Compensating controls <small>when it runs past support</small></label>
+                                    <input type="text" id="eolp-controls" name="compensating_control" class="form-control" value="{{ $editing->compensating_control ?? '' }}" maxlength="255" placeholder="Segmented VLAN, no internet access, third-party support"></div>
+                                <div class="eolp-field"><label class="eolp-label" for="eolp-approver">Approved by <small>for audits</small></label>
+                                    <input type="text" id="eolp-approver" name="approved_by" class="form-control" value="{{ $editing->approved_by ?? '' }}" maxlength="128" placeholder="Name or role"></div>
+                                <div class="eolp-field"><label class="eolp-label" for="eolp-approved">Approval date</label>
+                                    <input type="date" id="eolp-approved" name="approved_at" class="form-control" value="{{ isset($editing->approved_at) && $editing->approved_at ? substr((string) $editing->approved_at, 0, 10) : '' }}"></div>
+                            </div>
                         </div>
                         <div class="panel-footer eolp-bar">
                             @if($next)

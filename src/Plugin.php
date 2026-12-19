@@ -7,7 +7,7 @@ final class Plugin
     /** Name LibreNMS knows the plugin by (plugins table, view namespace, URLs). */
     public const NAME = 'eol-network';
 
-    public const VERSION = '0.1.0';
+    public const VERSION = '0.2.0';
 
     public const DEFAULT_BASE_URL = 'https://eol.network';
 

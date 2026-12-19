@@ -33,6 +33,7 @@
                 @endforeach
             </div>
             <span class="eoln-tb-sep"></span>
+            @if($plansEnabled)<a class="btn btn-default btn-sm" href="{{ url('plugin/eol-network/review.csv') }}?window={{ $window }}" title="Every device past or near end of support, with its plan and sign-off: the yearly review record"><i class="fa fa-check-square-o"></i> Review export</a>@endif
             <button type="button" class="btn btn-default btn-sm" onclick="window.print()"><i class="fa fa-print"></i> Print</button>
         </div>
     </div>
@@ -59,7 +60,7 @@
         @if($plan)
             <a class="eoln-sum-cell" href="{{ url('plugin/eol-network/plans') }}">
                 <div class="eoln-sum-n">{{ $pct($plan->planned, $plan->atRisk) }}%</div>
-                <div class="eoln-sum-l">of devices past or near end of support have a plan · {{ $plan->planned }} of {{ $plan->atRisk }}</div>
+                <div class="eoln-sum-l">of devices past or near end of support have a plan · {{ $plan->planned }} of {{ $plan->atRisk }}, {{ $plan->approved }} signed off</div>
             </a>
             <a class="eoln-sum-cell" href="{{ url('plugin/eol-network/plans') }}?plan=planned">
                 <div class="eoln-sum-n {{ $plan->overdue ? '' : 'is-zero' }}">{{ $plan->overdue }}</div>
