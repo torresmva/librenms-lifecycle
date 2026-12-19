@@ -59,6 +59,8 @@ support, with its plan and sign-off, in one dated CSV.
 list, pick end of support or end of sale and a date, and the list shows exactly the devices
 affected. **Export CSV** exports that list as shown, with serials and chassis part numbers.
 
+![Devices reaching end of support by a date](docs/screenshots/plans-as-of.png)
+
 ![Lifecycle plans](docs/screenshots/plans-list.png)
 
 ![Plan editor](docs/screenshots/plan-editor.png)
@@ -77,6 +79,8 @@ you from its settings: end of support within 90 days, past end of support with n
 known-exploited CVEs recorded for the platform. They use your existing transports (mail,
 Slack, Teams, Jira, GLPI and others), maintenance windows and acknowledgements, and are added
 disabled so you can review them first. Devices without confirmed lifecycle data never alert.
+
+<p align="center"><img src="docs/screenshots/alerts.png" alt="Alerts panel in the plugin settings" width="760"></p>
 
 **Light and dark.** Built with LibreNMS's own styles, so it follows your theme.
 
