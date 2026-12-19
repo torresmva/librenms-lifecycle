@@ -14,6 +14,9 @@ notices. Lookups use a free integration key.
 
 ![Overview](docs/screenshots/overview.png)
 
+## Why in Libre?
+This is a valid argument. Many would say this functionality belongs in your source of truth, IPAM, DCIM, etc. They would be correct. It's been my experience that most smaller organizations treat LNMS and tools like it as their inventory. Those without the need or workflow for external SOT's deserve lifecycle capabilities as well. 
+
 ## What you get
 
 **One page for the whole fleet.** Every hardware model LibreNMS knows about, most urgent first:
