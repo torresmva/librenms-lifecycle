@@ -45,6 +45,10 @@ class Syncer
 
     private ?EolRun $run = null;
 
+    private ?Carbon $deadline = null;
+
+    private bool $timedOut = false;
+
     private int $answered = 0; // calls that returned data
 
     public function __construct(
@@ -52,6 +56,7 @@ class Syncer
         private int $recheckDays = 7,
         private int $maxItems = 5000,
         private int $kevHours = 24,
+        private int $maxSeconds = 0, // 0 = no limit
     ) {
         $this->budget = $maxItems;
     }
@@ -59,6 +64,7 @@ class Syncer
     public function run(string $trigger = 'schedule'): EolRun
     {
         $run = $this->run = EolRun::create(['trigger' => $trigger, 'started_at' => Carbon::now(), 'status' => 'running']);
+        $this->deadline = $this->maxSeconds > 0 ? Carbon::now()->addSeconds($this->maxSeconds) : null;
 
         try {
             $pairs = $this->discoverPairs();
@@ -78,8 +84,12 @@ class Syncer
             $run->models_queried = $take->count();
             $run->kev_refreshed = $this->budget > 0 ? $this->refreshKev($fresh) : 0;
 
-            $run->status = $left > 0 ? 'partial' : 'ok';
-            $run->message = $left > 0 ? sprintf('%d models left for the next run (item budget for this run: %d)', $left, $this->maxItems) : null;
+            $run->status = $left > 0 || $this->timedOut ? 'partial' : 'ok';
+            $run->message = match (true) {
+                $this->timedOut => "stopped after {$this->maxSeconds} s; the rest continues in an hour",
+                $left > 0 => sprintf('%d models left for the next run (item budget for this run: %d)', $left, $this->maxItems),
+                default => null,
+            };
         } catch (\Throwable $e) {
             // finished batches are already saved; the rest stays due for the next run
             $run->status = $this->answered > 0 ? 'partial' : 'failed';
@@ -230,6 +240,9 @@ class Syncer
                 $groups[VendorHint::for($todo[$i]['os']) . "\0" . mb_strtolower($q)][] = $i;
             }
             foreach (array_chunk($groups, EolClient::BATCH, true) as $chunk) {
+                if ($pass === 0 && $this->outOfTime()) {
+                    break; // the second query still runs for the models already asked
+                }
                 $chunk = array_values(array_slice($chunk, 0, max(0, $this->budget), true));
                 if (! $chunk) {
                     break 2; // out of budget: the rest stays due
@@ -272,7 +285,7 @@ class Syncer
         $ok = 0;
         foreach ($todo->chunk(EolClient::BATCH) as $chunk) {
             $chunk = $chunk->values()->take(max(0, $this->budget));
-            if ($chunk->isEmpty()) {
+            if ($chunk->isEmpty() || $this->outOfTime()) {
                 break;
             }
             $rows = $this->callMatch($chunk->map(fn ($p) => array_filter(['q' => $p['row']->override_product_id, 'vendor' => $p['row']->override_vendor_slug]))->all());
@@ -313,6 +326,16 @@ class Syncer
         } finally {
             $this->run->forceFill(['finished_at' => Carbon::now(), 'models_queried' => 1])->save();
         }
+    }
+
+    /** LibreNMS's scheduler waits for the sync it runs, so past the deadline no new models are taken on. */
+    private function outOfTime(): bool
+    {
+        if ($this->deadline !== null && Carbon::now()->gte($this->deadline)) {
+            $this->timedOut = true;
+        }
+
+        return $this->timedOut;
     }
 
     private function callMatch(array $queries): array
@@ -403,6 +426,9 @@ class Syncer
 
         $done = 0;
         foreach ($stale->chunk(EolClient::BATCH) as $chunk) {
+            if ($this->outOfTime()) {
+                break;
+            }
             $chunk = $chunk->values();
             $this->bill($chunk->count());
             $rows = $this->client->kevLookup($chunk->map(fn ($p) => ['vendor_slug' => $p->vendor_slug, 'product_id' => $p->product_id])->all());

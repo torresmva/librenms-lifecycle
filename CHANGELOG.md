@@ -2,6 +2,12 @@
 
 ## 0.2.1
 
+- **Fix:** on installs that run the LibreNMS scheduler from its systemd unit
+  (`librenms-scheduler.service`) the sync never completed: it was started in the background and
+  systemd stopped it when the scheduler run ended
+  ([#1](https://github.com/torresmva/librenms-lifecycle/issues/1)). It now runs inside the
+  scheduler run. A sync run by the scheduler, *Sync now* included, takes on no new models after
+  45 seconds and picks up the rest an hour later; `lnms eol-network:sync` has no limit.
 - **Fix:** with lifecycle plans turned off, the "past end of support with no plan" alert rule
   matched every past-support device, even those with a plan. Plans turned off are kept, and the
   alert table now always sees them.

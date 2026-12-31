@@ -15,8 +15,11 @@ use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
 class SyncCommand extends Command
 {
+    /** Seconds a sync run by the scheduler may keep starting lookups. */
+    private const SCHEDULER_SECONDS = 45;
+
     protected $signature = 'eol-network:sync
-        {--if-due : only run when sync_hours have passed since the last successful run}
+        {--if-due : as the scheduler runs it: only when a sync is due, and with its time limit}
         {--trigger=cli : recorded on the run (cli | schedule | manual)}';
 
     protected $description = 'Match LibreNMS device models against eol.network and refresh lifecycle + KEV data';
@@ -80,7 +83,8 @@ class SyncCommand extends Command
 
                 return self::SUCCESS;
             }
-            $run = self::syncer($s, $key, $left)->run($trigger);
+            $limit = $this->option('if-due') ? self::SCHEDULER_SECONDS : 0;
+            $run = self::syncer($s, $key, $left, $limit)->run($trigger);
             DeviceLifecycle::markStale();
         } finally {
             $lock->release();
@@ -95,13 +99,14 @@ class SyncCommand extends Command
         return $run->status === 'failed' ? self::FAILURE : self::SUCCESS;
     }
 
-    public static function syncer(Settings $s, string $key, int $budgetLeft): Syncer
+    public static function syncer(Settings $s, string $key, int $budgetLeft, int $maxSeconds = 0): Syncer
     {
         return new Syncer(
             // the key is only ever sent over https
             new EolClient($key, str_starts_with((string) $s->get('base_url'), 'https://') ? (string) $s->get('base_url') : Plugin::DEFAULT_BASE_URL),
             max(1, (int) $s->get('recheck_days')),
             min(max(100, (int) $s->get('max_items_per_run')), $budgetLeft),
+            maxSeconds: $maxSeconds,
         );
     }
 

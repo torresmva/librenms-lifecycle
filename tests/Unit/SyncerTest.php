@@ -10,6 +10,7 @@ use EolNetwork\LibreNMS\Models\EolRun;
 use EolNetwork\LibreNMS\Sync\Syncer;
 use Illuminate\Container\Container;
 use Illuminate\Database\Capsule\Manager as Capsule;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Facade;
 use PHPUnit\Framework\TestCase;
 
@@ -48,6 +49,11 @@ class SyncerTest extends TestCase
         });
     }
 
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+    }
+
     private function devices(array $hardware, string $os = 'ios'): void
     {
         foreach ($hardware as $h) {
@@ -56,7 +62,7 @@ class SyncerTest extends TestCase
     }
 
     /** @param callable(array, int): array $answer receives the queries and the call number */
-    private function syncer(callable $answer, int $budget = 5000): Syncer
+    private function syncer(callable $answer, int $budget = 5000, int $maxSeconds = 0): Syncer
     {
         $client = new class($answer) extends EolClient
         {
@@ -78,12 +84,51 @@ class SyncerTest extends TestCase
             }
         };
 
-        return new Syncer($client, 7, $budget);
+        return new Syncer($client, 7, $budget, maxSeconds: $maxSeconds);
     }
 
     private static function exact(array $q): array
     {
         return ['matched' => true, 'confidence' => 'exact', 'match' => ['vendor_slug' => 'cisco', 'product_id' => $q['q'], 'product_type' => 'switch', 'url' => 'https://eol.network/cisco/' . $q['q']]];
+    }
+
+    /** An API where every call takes $seconds. */
+    private function slow(int $seconds, callable $answer): callable
+    {
+        Carbon::setTestNow('2026-06-15 12:00:00');
+
+        return function ($queries) use ($seconds, $answer) {
+            Carbon::setTestNow(Carbon::now()->addSeconds($seconds));
+
+            return array_map($answer, $queries);
+        };
+    }
+
+    public function test_a_scheduled_sync_starts_no_new_lookups_after_its_time_limit(): void
+    {
+        $this->devices(array_map(fn ($i) => "WS-C3560-$i", range(1, 250))); // three batches of up to 100
+
+        $run = $this->syncer($this->slow(25, fn ($q) => self::exact($q)), 5000, 45)->run('schedule');
+
+        $this->assertSame(['partial', 2, 200], [$run->status, $run->api_calls, $run->models_matched]); // calls at 0 s and 25 s
+        $this->assertSame(50, EolModel::whereNull('matched_at')->count(), 'the third batch stays due');
+        $this->assertStringContainsString('stopped after 45 s', $run->message);
+    }
+
+    /** A weak first answer is only saved after its second query, so stopping must still send that one. */
+    public function test_models_already_asked_get_their_second_query_at_the_time_limit(): void
+    {
+        foreach (range(1, 150) as $i) {
+            $this->devices(["ABC $i switch"]);
+            $this->db->table('entPhysical')->insert(['device_id' => $i, 'entPhysicalIndex' => 1, 'entPhysicalClass' => 'chassis', 'entPhysicalModelName' => "ABC-$i-X"]);
+        }
+        $family = fn ($q) => ['matched' => true, 'confidence' => 'family', 'match' => ['vendor_slug' => 'acme', 'product_id' => 'ABC', 'product_type' => 'switch']];
+
+        $run = $this->syncer($this->slow(50, $family), 5000, 45)->run('schedule');
+
+        $this->assertSame(100, EolModel::whereNotNull('matched_at')->count(), 'the first batch got both queries and was saved');
+        $this->assertSame(50, EolModel::whereNull('matched_at')->count(), 'the second batch was never asked');
+        $this->assertSame(2, $run->api_calls);
     }
 
     public function test_finished_batches_survive_a_later_api_error(): void

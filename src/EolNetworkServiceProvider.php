@@ -27,11 +27,13 @@ class EolNetworkServiceProvider extends ServiceProvider
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
                 // Cheap every-minute check (one query); the command decides whether a sync
                 // is due: sync_hours elapsed, a backlog left, or "Sync now" pressed.
+                // Not runInBackground(): librenms-scheduler.service is a oneshot systemd unit
+                // and stops whatever is still running when schedule:run exits.
                 $schedule->command('eol-network:sync --if-due')
                     ->everyMinute()
                     ->withoutOverlapping(120)
                     ->onOneServer()
-                    ->runInBackground();
+                    ->createMutexNameUsing('eol-network/sync');
             });
         }
 
